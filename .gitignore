@@ -1,0 +1,27 @@
+# Local runtime database & API key storage (DO NOT COMMIT)
+sentinel.db
+sentinel.db-wal
+sentinel.db-shm
+
+# Daemon PID and log files
+sentinel.pid
+sentinel.log
+
+# Python artifacts
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Environment & secrets
+.env
+.env.*
+
+# macOS / Editor clutter
+.DS_Store
+.vscode/
+.idea/
+*.swp

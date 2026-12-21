@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SentinelOSINT — Threat Intelligence &amp; OSINT Workbench</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 2L3 6v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V6l-9-4z"/>
+            <circle cx="12" cy="11" r="3"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">SentinelOSINT</div>
+          <div class="brand-sub">Threat Intel Workbench v2</div>
+        </div>
+      </div>
+
+      <nav class="nav-menu" id="navMenu">
+        <div class="nav-section">Intelligence</div>
+        <button class="nav-item active" data-view="overview">
+          <span class="nav-icon">◈</span>
+          <span>Overview</span>
+        </button>
+        <button class="nav-item" data-view="news">
+          <span class="nav-icon">▤</span>
+          <span>Security News</span>
+          <span class="nav-badge" id="badgeNews">0</span>
+        </button>
+        <button class="nav-item" data-view="iocs">
+          <span class="nav-icon">◎</span>
+          <span>IOC Feed</span>
+          <span class="nav-badge" id="badgeIocs">0</span>
+        </button>
+        <button class="nav-item" data-view="vulns">
+          <span class="nav-icon">▲</span>
+          <span>KEV, CVEs &amp; PoCs</span>
+          <span class="nav-badge" id="badgeVulns">0</span>
+        </button>
+        <button class="nav-item" data-view="ransomware">
+          <span class="nav-icon">☠</span>
+          <span>Ransomware</span>
+          <span class="nav-badge" id="badgeRansom">0</span>
+        </button>
+
+        <div class="nav-section">Operations</div>
+        <button class="nav-item" data-view="lookup">
+          <span class="nav-icon">⌕</span>
+          <span>OSINT &amp; Bulk Lab</span>
+        </button>
+        <button class="nav-item" data-view="recon">
+          <span class="nav-icon">⌖</span>
+          <span>Recon &amp; Triage</span>
+        </button>
+        <button class="nav-item" data-view="toolkit">
+          <span class="nav-icon">⚒</span>
+          <span>Toolkit &amp; MITRE</span>
+        </button>
+        <button class="nav-item" data-view="watchlist">
+          <span class="nav-icon">★</span>
+          <span>Watchlist &amp; Cases</span>
+          <span class="nav-badge" id="badgeWatchlist">0</span>
+        </button>
+
+        <div class="nav-section">Monitoring</div>
+        <button class="nav-item" data-view="alerts">
+          <span class="nav-icon">⚑</span>
+          <span>Alerts &amp; Webhooks</span>
+          <span class="nav-badge" id="badgeAlerts">0</span>
+        </button>
+        <button class="nav-item" data-view="settings">
+          <span class="nav-icon">⚙</span>
+          <span>Feeds &amp; Settings</span>
+          <span class="nav-badge" id="badgeFeeds">0/0</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="sync-meta">
+          <span class="status-dot" id="syncDot"></span>
+          <span id="syncStatusText">Ready</span>
+        </div>
+        <div class="sync-sub" id="lastSyncTime">Never synced</div>
+      </div>
+    </aside>
+
+    <!-- Main area -->
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="btn-icon mobile-only" id="menuToggle" title="Toggle Menu">☰</button>
+          <div class="global-search">
+            <span class="search-icon">⌕</span>
+            <input
+              type="text"
+              id="globalSearchInput"
+              placeholder="Search intel, or enter IP / Domain / Hash / CVE to investigate... (press /)"
+              autocomplete="off"
+            />
+            <button class="btn btn-xs btn-accent" id="globalPivotBtn" title="Run OSINT Lookup">Investigate</button>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <div class="dropdown">
+            <button class="btn btn-sm" id="briefMenuBtn" title="Generate Daily Threat Brief">Brief ▾</button>
+            <div class="dropdown-menu hidden" id="briefMenu">
+              <a href="/api/brief?format=html" target="_blank">Open Printable HTML Brief ↗</a>
+              <a href="/api/brief?format=md&download=true" target="_blank">Download Markdown Brief</a>
+            </div>
+          </div>
+          <button class="btn btn-sm" id="defangToggleBtn" title="Safely defang URLs & IPs in tables">
+            <span id="defangToggleLabel">Defang: ON</span>
+          </button>
+          <button class="btn btn-sm btn-primary" id="syncAllBtn">
+            <span id="syncBtnIcon">↻</span>
+            <span>Sync Feeds</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content" id="mainContent">
+        <!-- Global Search Results Banner -->
+        <section id="searchResultsPanel" class="panel hidden">
+          <div class="panel-header">
+            <h2 id="searchResultsTitle">Search Results</h2>
+            <div class="row-actions">
+              <button class="btn btn-xs btn-accent" id="searchPivotDirectBtn">Run Live OSINT Lookup</button>
+              <button class="btn btn-xs" id="closeSearchResultsBtn">Close</button>
+            </div>
+          </div>
+          <div id="searchResultsBody" class="search-results-grid"></div>
+        </section>
+
+        <!-- VIEW: OVERVIEW -->
+        <section class="view active" id="view-overview">
+          <div class="kpi-grid kpi-grid-6" id="kpiGrid">
+            <div class="kpi-card">
+              <div class="kpi-label">Security News</div>
+              <div class="kpi-val" id="kpiNews">—</div>
+              <div class="kpi-sub">Advisories &amp; briefings</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Active IOCs</div>
+              <div class="kpi-val" id="kpiIocs">—</div>
+              <div class="kpi-sub">URLs, domains, IPs, hashes, Tor, DROP</div>
+            </div>
+            <div class="kpi-card kpi-danger">
+              <div class="kpi-label">CISA KEVs</div>
+              <div class="kpi-val" id="kpiKevs">—</div>
+              <div class="kpi-sub" id="kpiKevRansom">Known exploited vulns</div>
+            </div>
+            <div class="kpi-card kpi-warn">
+              <div class="kpi-label">CVEs &amp; PoCs</div>
+              <div class="kpi-val" id="kpiCves">—</div>
+              <div class="kpi-sub" id="kpiCveCrit">Recent CVEs + public exploits</div>
+            </div>
+            <div class="kpi-card kpi-danger">
+              <div class="kpi-label">Ransomware</div>
+              <div class="kpi-val" id="kpiRansom">—</div>
+              <div class="kpi-sub">Recent leak-site claims</div>
+            </div>
+            <div class="kpi-card kpi-accent">
+              <div class="kpi-label">Watch / Alerts</div>
+              <div class="kpi-val" id="kpiWatchlist">—</div>
+              <div class="kpi-sub" id="kpiFeedsHealth">Feed health</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-header">
+                <h3>IOC Distribution &amp; Top Malware / Threat Types</h3>
+                <button class="btn btn-xs" data-goto="iocs">View All IOCs →</button>
+              </div>
+              <div class="charts-split">
+                <div id="chartIocTypes" class="chart-box"></div>
+                <div id="chartTopMalware" class="chart-box"></div>
+              </div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Active Ransomware Groups &amp; CVE Severity</h3>
+                <button class="btn btn-xs" data-goto="ransomware">Ransomware →</button>
+              </div>
+              <div class="charts-split">
+                <div id="chartRansomGroups" class="chart-box"></div>
+                <div id="chartCveSeverity" class="chart-box"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Latest Security News</h3>
+                <button class="btn btn-xs" data-goto="news">All News →</button>
+              </div>
+              <div id="overviewNewsList" class="compact-list"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Recently Added CISA KEVs</h3>
+                <button class="btn btn-xs" data-goto="vulns">Full KEV Catalog →</button>
+              </div>
+              <div id="overviewKevList" class="compact-list"></div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Latest Ransomware Claims</h3>
+                <button class="btn btn-xs" data-goto="ransomware">All Claims →</button>
+              </div>
+              <div id="overviewRansomList" class="compact-list"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Exploit &amp; PoC Radar</h3>
+                <button class="btn btn-xs" data-goto="vulns">All Exploits →</button>
+              </div>
+              <div id="overviewExploitList" class="compact-list"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Latest Ingested IOCs</h3>
+              <button class="btn btn-xs" data-goto="iocs">Explore IOC Feed →</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Indicator</th>
+                    <th>Malware / Threat</th>
+                    <th>Source</th>
+                    <th>Conf.</th>
+                    <th>First Seen</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="overviewIocTable"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: SECURITY NEWS -->
+        <section class="view" id="view-news">
+          <div class="toolbar">
+            <input type="text" id="newsSearch" class="input" placeholder="Filter headlines, summaries, CVE IDs..." />
+            <select id="newsSourceFilter" class="select">
+              <option value="">All Sources</option>
+            </select>
+            <select id="newsTagFilter" class="select">
+              <option value="">All Categories</option>
+              <option value="Ransomware">Ransomware</option>
+              <option value="Zero-Day">Zero-Day</option>
+              <option value="APT / Nation-State">APT / Nation-State</option>
+              <option value="Vulnerability">Vulnerability</option>
+              <option value="Malware">Malware</option>
+              <option value="Phishing">Phishing</option>
+              <option value="Data Breach">Data Breach</option>
+              <option value="Supply Chain">Supply Chain</option>
+              <option value="Cloud / Identity">Cloud / Identity</option>
+            </select>
+            <label class="check-label">
+              <input type="checkbox" id="newsBookmarkedOnly" /> Bookmarked
+            </label>
+            <button class="btn btn-sm" id="newsSyncBtn">↻ Refresh News</button>
+          </div>
+          <div class="meta-bar" id="newsMetaBar"></div>
+          <div class="news-grid" id="newsGrid"></div>
+        </section>
+
+        <!-- VIEW: IOC FEED -->
+        <section class="view" id="view-iocs">
+          <div class="toolbar">
+            <input type="text" id="iocSearch" class="input" placeholder="Search IP, domain, URL, hash, CIDR, malware, tag..." />
+            <select id="iocTypeFilter" class="select">
+              <option value="">All Types</option>
+              <option value="ip">IP Address</option>
+              <option value="domain">Domain</option>
+              <option value="url">URL</option>
+              <option value="md5">MD5 Hash</option>
+              <option value="sha256">SHA-256</option>
+              <option value="cidr">CIDR Block</option>
+            </select>
+            <select id="iocSourceFilter" class="select">
+              <option value="">All Feeds</option>
+              <option value="OpenPhish">OpenPhish</option>
+              <option value="ThreatView">ThreatView</option>
+              <option value="FeodoTracker">FeodoTracker</option>
+              <option value="SSLBL">SSLBL</option>
+              <option value="EmergingThreats">EmergingThreats</option>
+              <option value="IPsum">IPsum</option>
+              <option value="TorExit">TorExit</option>
+              <option value="SpamhausDROP">SpamhausDROP</option>
+              <option value="Manual Import">Manual Import</option>
+            </select>
+            <button class="btn btn-sm btn-accent" id="iocToRulesBtn">⚡ Detection Rules</button>
+            <button class="btn btn-sm" id="openImportIocBtn">+ Import IOCs</button>
+            <div class="dropdown">
+              <button class="btn btn-sm" id="exportIocBtn">↓ Export ▾</button>
+              <div class="dropdown-menu hidden" id="exportIocMenu">
+                <a href="#" data-export="csv">Export CSV</a>
+                <a href="#" data-export="json">Export JSON</a>
+                <a href="#" data-export="stix">Export STIX 2.1 Bundle</a>
+                <a href="#" data-export="txt">Export Blocklist (.txt)</a>
+              </div>
+            </div>
+          </div>
+          <div class="meta-bar" id="iocMetaBar"></div>
+          <div class="panel no-pad">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Type</th>
+                    <th>Indicator</th>
+                    <th>Malware / Family</th>
+                    <th>Threat Type</th>
+                    <th>Source</th>
+                    <th>Conf.</th>
+                    <th>Tags</th>
+                    <th>First Seen</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="iocTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: VULNERABILITIES (KEV, CVE, EXPLOITS) -->
+        <section class="view" id="view-vulns">
+          <div class="subtabs">
+            <button class="subtab active" data-subtab="kev">CISA KEV (Actively Exploited)</button>
+            <button class="subtab" data-subtab="cve">Recent CVEs (NVD + EPSS)</button>
+            <button class="subtab" data-subtab="exploits">Exploit &amp; PoC Radar</button>
+          </div>
+
+          <div id="subview-kev" class="subview active">
+            <div class="toolbar">
+              <input type="text" id="kevSearch" class="input" placeholder="Search CVE, vendor, product, description..." />
+              <label class="check-label">
+                <input type="checkbox" id="kevRansomOnly" /> Ransomware Campaigns Only
+              </label>
+              <button class="btn btn-sm" id="vulnSyncBtn">↻ Sync Vuln Feeds</button>
+            </div>
+            <div class="meta-bar" id="kevMetaBar"></div>
+            <div class="panel no-pad">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>CVE ID</th>
+                      <th>Vendor / Product</th>
+                      <th>Vulnerability</th>
+                      <th>Ransomware</th>
+                      <th>Added</th>
+                      <th>Due Date</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="kevTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="subview-cve" class="subview">
+            <div class="toolbar">
+              <input type="text" id="cveSearch" class="input" placeholder="Search CVE ID or description..." />
+              <select id="cveSeverityFilter" class="select">
+                <option value="">All Severities</option>
+                <option value="CRITICAL">CRITICAL</option>
+                <option value="HIGH">HIGH</option>
+                <option value="MEDIUM">MEDIUM</option>
+                <option value="LOW">LOW</option>
+              </select>
+            </div>
+            <div class="meta-bar" id="cveMetaBar"></div>
+            <div class="panel no-pad">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>CVE ID</th>
+                      <th>CVSS</th>
+                      <th>EPSS</th>
+                      <th>Description</th>
+                      <th>Published</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="cveTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div id="subview-exploits" class="subview">
+            <div class="toolbar">
+              <input type="text" id="exploitSearch" class="input" placeholder="Search CVE, repository, exploit title..." />
+              <select id="exploitSourceFilter" class="select">
+                <option value="">All Sources</option>
+                <option value="GitHub PoC">GitHub PoC</option>
+                <option value="Exploit-DB">Exploit-DB</option>
+              </select>
+              <button class="btn btn-sm" id="exploitSyncBtn">↻ Sync Exploits</button>
+            </div>
+            <div class="meta-bar" id="exploitMetaBar"></div>
+            <div class="panel no-pad">
+              <div class="table-wrap">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Source</th>
+                      <th>CVE</th>
+                      <th>Exploit / PoC</th>
+                      <th>Stars</th>
+                      <th>Published</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="exploitTableBody"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: RANSOMWARE TRACKER -->
+        <section class="view" id="view-ransomware">
+          <div class="grid-2">
+            <div class="panel">
+              <div id="chartRansomViewGroups" class="chart-box"></div>
+            </div>
+            <div class="panel">
+              <div id="chartRansomViewSectors" class="chart-box"></div>
+            </div>
+          </div>
+          <div class="toolbar">
+            <input type="text" id="ransomSearch" class="input" placeholder="Search victim name, group, sector, website..." />
+            <input type="text" id="ransomGroupFilter" class="input" style="max-width:180px" placeholder="Group (e.g. akira)" />
+            <input type="text" id="ransomCountryFilter" class="input" style="max-width:130px" placeholder="Country (US)" />
+            <button class="btn btn-sm" id="ransomSyncBtn">↻ Sync Ransomware.live</button>
+          </div>
+          <div class="meta-bar" id="ransomMetaBar"></div>
+          <div class="panel no-pad">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Group</th>
+                    <th>Victim</th>
+                    <th>Sector</th>
+                    <th>Country</th>
+                    <th>Date</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="ransomTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: OSINT LOOKUP & BULK TRIAGE -->
+        <section class="view" id="view-lookup">
+          <div class="subtabs">
+            <button class="subtab active" data-lookuptab="single">Single Indicator Enrichment &amp; Graph</button>
+            <button class="subtab" data-lookuptab="bulk">Bulk IOC Triage (up to 40)</button>
+          </div>
+
+          <div id="lookupview-single" class="lookupview active">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h3>OSINT Enrichment &amp; Relationship Graph</h3>
+                  <p class="muted">Enrich any IP, Domain, URL, Hash, CVE, or Email with Shodan InternetDB, GreyNoise, URLScan.io, Cloudflare DoH, RDAP, crt.sh, Tor/Spamhaus DROP, FIRST EPSS, NVD, and optional APIs.</p>
+                </div>
+              </div>
+              <form id="lookupForm" class="lookup-bar">
+                <input
+                  type="text"
+                  id="lookupInput"
+                  class="input input-lg mono"
+                  placeholder="e.g. 1.1.1.1, scanme.nmap.org, CVE-2024-3094, cloudflare.com, or SHA-256 hash"
+                  required
+                />
+                <button type="submit" class="btn btn-primary" id="lookupSubmitBtn">Run Enrichment</button>
+              </form>
+              <div class="quick-examples">
+                <span class="muted">Try:</span>
+                <button class="chip" data-example="1.1.1.1">1.1.1.1</button>
+                <button class="chip" data-example="scanme.nmap.org">scanme.nmap.org</button>
+                <button class="chip" data-example="CVE-2024-3094">CVE-2024-3094</button>
+                <button class="chip" data-example="cloudflare.com">cloudflare.com</button>
+              </div>
+            </div>
+
+            <div class="lookup-layout">
+              <div class="lookup-main" id="lookupResultArea">
+                <div class="empty-state">
+                  Enter an indicator above or click <strong>Enrich</strong> on any IOC, CVE, or news item to run live OSINT telemetry &amp; relationship mapping.
+                </div>
+              </div>
+              <aside class="panel lookup-history">
+                <div class="panel-header">
+                  <h3>Recent Lookups</h3>
+                </div>
+                <div id="lookupHistoryList" class="compact-list"></div>
+              </aside>
+            </div>
+          </div>
+
+          <div id="lookupview-bulk" class="lookupview">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h3>Bulk IOC Triage</h3>
+                  <p class="muted">Paste up to 40 IPs, domains, or CVEs (newline or comma separated) for parallel local IOC, Tor/Spamhaus DROP, Shodan InternetDB, Geo/ASN, and DNS triage.</p>
+                </div>
+                <div class="row-actions">
+                  <button class="btn btn-xs" id="bulkSampleBtn">Load Sample</button>
+                  <button class="btn btn-xs" id="bulkExportCsvBtn">↓ Export CSV</button>
+                </div>
+              </div>
+              <textarea id="bulkTriageInput" class="textarea mono" rows="6" placeholder="1.1.1.1&#10;8.8.8.8&#10;scanme.nmap.org&#10;CVE-2024-3094"></textarea>
+              <div class="tool-actions">
+                <button class="btn btn-primary btn-sm" id="runBulkTriageBtn">Run Bulk Triage</button>
+                <button class="btn btn-sm btn-accent" id="bulkToRulesBtn">⚡ Generate Detection Rules</button>
+              </div>
+            </div>
+            <div class="panel no-pad" id="bulkTriageResultsPanel">
+              <div class="empty-state">Bulk triage results will appear here.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: RECON & SURFACE (NEW!) -->
+        <section class="view" id="view-recon">
+          <div class="subtabs">
+            <button class="subtab active" data-recontab="surface">TLS, HTTP Headers &amp; Favicon Hash</button>
+            <button class="subtab" data-recontab="typo">Typosquatting Scanner</button>
+            <button class="subtab" data-recontab="username">Username OSINT</button>
+            <button class="subtab" data-recontab="file">Local File / Artifact Triage</button>
+          </div>
+
+          <!-- Recon 1: TLS & HTTP Surface -->
+          <div id="reconview-surface" class="reconview active">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h3>TLS Certificate, HTTP Security Headers &amp; Shodan Favicon Hash</h3>
+                  <p class="muted">Inspect SSL certificate SANs &amp; expiry, grade HTTP security headers (HSTS/CSP/XFO), fetch robots.txt &amp; security.txt, and compute MurmurHash3 for Shodan pivoting.</p>
+                </div>
+              </div>
+              <form id="surfaceForm" class="lookup-bar">
+                <input type="text" id="surfaceInput" class="input mono" placeholder="e.g. cloudflare.com or https://example.com" required />
+                <button type="submit" class="btn btn-primary">Inspect Surface</button>
+              </form>
+              <div id="surfaceOutput"><div class="empty-state">Enter a domain or URL to inspect its TLS certificate, headers, and favicon hash.</div></div>
+            </div>
+          </div>
+
+          <!-- Recon 2: Typosquatting -->
+          <div id="reconview-typo" class="reconview">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h3>Brand Protection &amp; Typosquatting Domain Scanner</h3>
+                  <p class="muted">Generates TLD swaps, phishing prefixes/suffixes, homoglyphs, omissions, and transpositions, then checks live DNS resolution to spot active lookalike domains.</p>
+                </div>
+              </div>
+              <form id="typoForm" class="lookup-bar">
+                <input type="text" id="typoInput" class="input mono" placeholder="e.g. github.com" required />
+                <button type="submit" class="btn btn-primary">Scan Lookalikes</button>
+              </form>
+              <div id="typoOutput"><div class="empty-state">Enter a target domain to check for active typosquatted / lookalike domains.</div></div>
+            </div>
+          </div>
+
+          <!-- Recon 3: Username OSINT -->
+          <div id="reconview-username" class="reconview">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h3>Username OSINT Footprint Checker</h3>
+                  <p class="muted">Checks handle presence concurrently across 12 public developer &amp; social platforms (GitHub, GitLab, Reddit, HackerNews, Keybase, Dev.to, PyPI, npm, Docker Hub, Medium, Mastodon, Gravatar).</p>
+                </div>
+              </div>
+              <form id="usernameForm" class="lookup-bar">
+                <input type="text" id="usernameInput" class="input mono" placeholder="e.g. torvalds" required />
+                <button type="submit" class="btn btn-primary">Check Handle</button>
+              </form>
+              <div id="usernameOutput"><div class="empty-state">Enter a username handle to enumerate public profiles.</div></div>
+            </div>
+          </div>
+
+          <!-- Recon 4: Static File Triage -->
+          <div id="reconview-file" class="reconview">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h3>Local Static File / Artifact Triage (Zero External Upload)</h3>
+                  <p class="muted">Analyzes any file locally (up to 10 MB): MD5/SHA1/SHA256, Shannon entropy, magic file type, suspicious PowerShell/PDF/macro/Win32 patterns, PDF metadata, embedded IOCs, and local IOC DB cross-match.</p>
+                </div>
+              </div>
+              <div class="dropzone" id="fileDropzone">
+                <input type="file" id="fileTriageInput" class="hidden" />
+                <div><strong>Click to choose a file</strong> or drag &amp; drop an artifact here for local static analysis</div>
+                <div class="muted" style="margin-top:4px">File bytes never leave your machine.</div>
+              </div>
+              <div id="fileTriageOutput" style="margin-top:14px"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: ANALYST TOOLKIT & MITRE -->
+        <section class="view" id="view-toolkit">
+          <div class="subtabs" id="toolkitTabs">
+            <button class="subtab active" data-tooltab="extractor">IOC Extractor</button>
+            <button class="subtab" data-tooltab="rules">Detection Rules (Sigma / YARA / KQL)</button>
+            <button class="subtab" data-tooltab="mitre">MITRE ATT&amp;CK &amp; APTs</button>
+            <button class="subtab" data-tooltab="decoder">Decoder / JWT / Hash</button>
+            <button class="subtab" data-tooltab="email">Email Headers</button>
+            <button class="subtab" data-tooltab="dorks">OSINT Dorks</button>
+          </div>
+
+          <!-- Tool 1: IOC Extractor -->
+          <div id="toolview-extractor" class="toolview active">
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header">
+                  <h3>Paste Raw Threat Report, Logs, or Defanged Text</h3>
+                  <div class="row-actions">
+                    <button class="btn btn-xs" id="extractSampleBtn">Load Sample</button>
+                    <button class="btn btn-xs" id="extractClearBtn">Clear</button>
+                  </div>
+                </div>
+                <textarea id="extractorInput" class="textarea mono" rows="13" placeholder="Paste raw incident notes, firewall logs, phishing email text, or defanged IOCs..."></textarea>
+                <div class="tool-actions">
+                  <button class="btn btn-primary btn-sm" id="runExtractBtn">Extract IOCs</button>
+                  <button class="btn btn-sm" id="defangTextBtn">Defang Text</button>
+                  <button class="btn btn-sm" id="refangTextBtn">Refang Text</button>
+                  <button class="btn btn-sm btn-accent" id="importExtractedBtn">Import to IOC DB</button>
+                  <button class="btn btn-sm" id="extractedToRulesBtn">⚡ To Detection Rules</button>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-header">
+                  <h3>Extracted Indicators</h3>
+                  <button class="btn btn-xs" id="copyExtractedBtn">Copy All (Defanged)</button>
+                </div>
+                <div id="extractorOutput"><div class="empty-state">Extracted IPs, domains, URLs, hashes, emails, CVEs, and MITRE ATT&amp;CK IDs will appear here.</div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tool 2: Detection Rules Generator -->
+          <div id="toolview-rules" class="toolview">
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header">
+                  <h3>Indicators for Rule Generation</h3>
+                  <button class="btn btn-xs" id="rulesLoadSampleBtn">Load Sample</button>
+                </div>
+                <label class="field" style="margin-bottom:8px">
+                  <span>Rule Name</span>
+                  <input type="text" id="ruleNameInput" class="input mono" value="SentinelOSINT_Threat_Hunt" />
+                </label>
+                <textarea id="rulesIocInput" class="textarea mono" rows="10" placeholder="One indicator per line (IPs, domains, URLs, SHA256/MD5 hashes)..."></textarea>
+                <div class="tool-actions">
+                  <button class="btn btn-primary btn-sm" id="generateRulesBtn">Generate Rules</button>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-header">
+                  <h3 id="rulesSummaryTitle">Generated Detection Rules</h3>
+                  <button class="btn btn-xs" id="copyActiveRuleBtn">Copy Active Rule</button>
+                </div>
+                <div class="subtabs" style="margin-bottom:10px" id="ruleFormatTabs">
+                  <button class="subtab active" data-rulefmt="sigma">Sigma YAML</button>
+                  <button class="subtab" data-rulefmt="yara">YARA</button>
+                  <button class="subtab" data-rulefmt="splunk">Splunk SPL</button>
+                  <button class="subtab" data-rulefmt="kql">MS KQL</button>
+                  <button class="subtab" data-rulefmt="elastic">Elastic</button>
+                  <button class="subtab" data-rulefmt="suricata">Suricata</button>
+                </div>
+                <pre id="rulesCodeOutput" class="code-output">Enter indicators and click Generate Rules to produce Sigma, YARA, Splunk SPL, Microsoft Sentinel KQL, Elastic, and Suricata IDS rules.</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tool 3: MITRE ATT&CK & APT Explorer -->
+          <div id="toolview-mitre" class="toolview">
+            <div class="toolbar">
+              <input type="text" id="mitreSearch" class="input" placeholder="Search technique ID (T1059), tactic, APT group (Volt Typhoon, LockBit), mitigation..." />
+              <select id="mitreTacticFilter" class="select">
+                <option value="">All Tactics</option>
+              </select>
+            </div>
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header"><h3>MITRE ATT&amp;CK Techniques</h3></div>
+                <div id="mitreTechList" class="compact-list"></div>
+              </div>
+              <div class="panel">
+                <div class="panel-header"><h3>Threat Actor &amp; Ransomware Profiles</h3></div>
+                <div id="mitreActorList" class="compact-list"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tool 4: Decoder / JWT / Hash -->
+          <div id="toolview-decoder" class="toolview">
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header">
+                  <h3>Input Payload</h3>
+                  <button class="btn btn-xs" id="decoderSwapBtn">↑ Move Output to Input</button>
+                </div>
+                <textarea id="decoderInput" class="textarea mono" rows="9" placeholder="Paste Base64, URL-encoded string, Hex, JWT token, Unix timestamp, or plaintext to hash..."></textarea>
+                <div class="tool-actions">
+                  <button class="btn btn-xs" data-op="b64dec">Base64 Decode</button>
+                  <button class="btn btn-xs" data-op="b64enc">Base64 Encode</button>
+                  <button class="btn btn-xs" data-op="urldec">URL Decode</button>
+                  <button class="btn btn-xs" data-op="urlenc">URL Encode</button>
+                  <button class="btn btn-xs" data-op="hexdec">Hex → Text</button>
+                  <button class="btn btn-xs" data-op="hexenc">Text → Hex</button>
+                  <button class="btn btn-xs" data-op="rot13">ROT13</button>
+                  <button class="btn btn-xs btn-accent" data-op="jwt">Inspect JWT</button>
+                  <button class="btn btn-xs" data-op="epoch">Epoch ↔ UTC</button>
+                  <button class="btn btn-xs" data-op="hash">SHA-256 / SHA-1</button>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-header">
+                  <h3>Output</h3>
+                  <button class="btn btn-xs" id="copyDecoderOutBtn">Copy Output</button>
+                </div>
+                <pre id="decoderOutput" class="code-output">Select an operation to transform or inspect the input.</pre>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tool 5: Email Header Analyzer -->
+          <div id="toolview-email" class="toolview">
+            <div class="grid-2">
+              <div class="panel">
+                <div class="panel-header">
+                  <h3>Raw SMTP Email Headers</h3>
+                  <button class="btn btn-xs" id="emailSampleBtn">Load Sample Phishing Header</button>
+                </div>
+                <textarea id="emailHeadersInput" class="textarea mono" rows="13" placeholder="Paste raw email headers (Show Original / View Source)..."></textarea>
+                <div class="tool-actions">
+                  <button class="btn btn-primary btn-sm" id="analyzeEmailBtn">Analyze Headers</button>
+                </div>
+              </div>
+              <div class="panel">
+                <div class="panel-header"><h3>Analysis &amp; Delivery Path</h3></div>
+                <div id="emailAnalysisOutput"><div class="empty-state">SPF/DKIM/DMARC verification, Reply-To spoofing checks, and delivery hop IPs will appear here.</div></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tool 6: OSINT Dorks -->
+          <div id="toolview-dorks" class="toolview">
+            <div class="panel">
+              <div class="panel-header">
+                <div>
+                  <h3>OSINT Dork &amp; Recon Query Generator</h3>
+                  <p class="muted">Enter a target domain or organization to generate ready-to-launch recon dorks across Google, GitHub, Shodan, Censys, and crt.sh.</p>
+                </div>
+              </div>
+              <div class="lookup-bar">
+                <input type="text" id="dorkTargetInput" class="input mono" placeholder="example.com" />
+                <button class="btn btn-primary" id="generateDorksBtn">Generate Recon Queries</button>
+              </div>
+              <div id="dorksOutput" class="dork-grid"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- VIEW: WATCHLIST & CASES -->
+        <section class="view" id="view-watchlist">
+          <div class="toolbar">
+            <input type="text" id="watchlistSearch" class="input" placeholder="Search saved indicators, notes, tags..." />
+            <button class="btn btn-sm btn-primary" id="openNewWatchlistBtn">+ New Entry</button>
+            <button class="btn btn-sm btn-accent" id="watchlistToRulesBtn">⚡ Generate Detection Rules</button>
+            <a class="btn btn-sm" href="/api/watchlist/export?format=md" target="_blank">↓ Export Markdown Report</a>
+            <a class="btn btn-sm" href="/api/watchlist/export?format=json" target="_blank">↓ Export JSON</a>
+          </div>
+          <div id="watchlistGrid" class="watchlist-grid"></div>
+        </section>
+
+        <!-- VIEW: ALERTS & WEBHOOKS (NEW!) -->
+        <section class="view" id="view-alerts">
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Add Keyword / Brand / Vendor Alert Rule</h3>
+              </div>
+              <form id="addAlertRuleForm" class="form-stack">
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>Rule Name</span>
+                    <input type="text" id="alertRuleName" class="input" placeholder="e.g. Fortinet Zero-Day Watch" required />
+                  </label>
+                  <label class="field">
+                    <span>Match Keyword / Domain / Vendor</span>
+                    <input type="text" id="alertRuleKeyword" class="input mono" placeholder="e.g. fortinet, ivanti, yourcompany.com" required />
+                  </label>
+                </div>
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>Scope</span>
+                    <select id="alertRuleScope" class="select">
+                      <option value="all">All Intel (News, KEV, CVE, Ransomware, IOCs)</option>
+                      <option value="vulns">Vulnerabilities &amp; Exploits Only</option>
+                      <option value="ransomware">Ransomware Claims Only</option>
+                      <option value="news">Security News Only</option>
+                      <option value="iocs">IOCs Only</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span>Severity</span>
+                    <select id="alertRuleSeverity" class="select">
+                      <option value="CRITICAL">CRITICAL</option>
+                      <option value="HIGH" selected>HIGH</option>
+                      <option value="MEDIUM">MEDIUM</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="check-label">
+                  <input type="checkbox" id="alertRuleWebhook" checked /> Forward matches to configured Slack / Discord Webhook
+                </label>
+                <div class="tool-actions">
+                  <button type="submit" class="btn btn-primary btn-sm">Add Alert Rule</button>
+                  <button type="button" class="btn btn-sm" id="runAlertEvalBtn">↻ Evaluate All Rules Now</button>
+                  <button type="button" class="btn btn-sm btn-accent" id="testWebhookBtn">Send Test Webhook</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Active Alert Rules</h3>
+              </div>
+              <div id="alertRulesList" class="compact-list"></div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Matched Alert Feed</h3>
+              <button class="btn btn-xs" id="ackAllAlertsBtn">Acknowledge All</button>
+            </div>
+            <div id="alertHitsList" class="compact-list"></div>
+          </div>
+        </section>
+
+        <!-- VIEW: FEEDS & SETTINGS -->
+        <section class="view" id="view-settings">
+          <div class="grid-2">
+            <div class="panel">
+              <div class="panel-header">
+                <h3>API Keys, Webhooks &amp; Preferences</h3>
+              </div>
+              <form id="settingsForm" class="form-stack">
+                <p class="muted">Core intelligence feeds &amp; keyless enrichments work immediately. Add optional API keys or Slack/Discord webhooks below:</p>
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>VirusTotal API Key</span>
+                    <input type="text" name="virustotal_api_key" class="input mono" placeholder="Optional VT v3 key" />
+                  </label>
+                  <label class="field">
+                    <span>AbuseIPDB API Key</span>
+                    <input type="text" name="abuseipdb_api_key" class="input mono" placeholder="Optional AbuseIPDB v2" />
+                  </label>
+                </div>
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>GreyNoise Community Key</span>
+                    <input type="text" name="greynoise_api_key" class="input mono" placeholder="Optional GreyNoise key" />
+                  </label>
+                  <label class="field">
+                    <span>URLScan.io API Key</span>
+                    <input type="text" name="urlscan_api_key" class="input mono" placeholder="Optional URLScan key" />
+                  </label>
+                </div>
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>Censys API ID</span>
+                    <input type="text" name="censys_api_id" class="input mono" placeholder="Optional Censys ID" />
+                  </label>
+                  <label class="field">
+                    <span>Censys API Secret</span>
+                    <input type="text" name="censys_api_secret" class="input mono" placeholder="Optional Censys Secret" />
+                  </label>
+                </div>
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>Have I Been Pwned Key</span>
+                    <input type="text" name="hibp_api_key" class="input mono" placeholder="Optional HIBP v3 key" />
+                  </label>
+                  <label class="field">
+                    <span>NVD API Key</span>
+                    <input type="text" name="nvd_api_key" class="input mono" placeholder="Optional NVD key" />
+                  </label>
+                </div>
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>AlienVault OTX Key</span>
+                    <input type="text" name="otx_api_key" class="input mono" placeholder="Optional OTX key" />
+                  </label>
+                  <label class="field">
+                    <span>Shodan API Key</span>
+                    <input type="text" name="shodan_api_key" class="input mono" placeholder="Optional Shodan key" />
+                  </label>
+                </div>
+                <div class="grid-2-tight">
+                  <label class="field">
+                    <span>Alert Webhook URL (Slack / Discord / Generic)</span>
+                    <input type="text" name="webhook_url" class="input mono" placeholder="https://hooks.slack.com/services/..." />
+                  </label>
+                  <label class="field">
+                    <span>Webhook Format</span>
+                    <select name="webhook_type" class="select">
+                      <option value="slack">Slack</option>
+                      <option value="discord">Discord</option>
+                      <option value="generic">Generic JSON</option>
+                    </select>
+                  </label>
+                </div>
+                <label class="field" style="max-width:220px">
+                  <span>Auto-Refresh Interval (min)</span>
+                  <input type="number" name="auto_refresh_minutes" class="input" min="5" max="240" value="15" />
+                </label>
+                <div class="tool-actions">
+                  <button type="submit" class="btn btn-primary">Save Settings</button>
+                </div>
+              </form>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Add Custom RSS / Atom Security Feed</h3>
+              </div>
+              <form id="addFeedForm" class="form-stack">
+                <label class="field">
+                  <span>Feed Name</span>
+                  <input type="text" id="newFeedName" class="input" placeholder="e.g. Unit 42 Threat Research" required />
+                </label>
+                <label class="field">
+                  <span>RSS / Atom Feed URL</span>
+                  <input type="url" id="newFeedUrl" class="input mono" placeholder="https://unit42.paloaltonetworks.com/feed/" required />
+                </label>
+                <div class="tool-actions">
+                  <button type="submit" class="btn btn-accent">Add Feed</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Configured Intelligence Feeds</h3>
+              <button class="btn btn-sm btn-primary" id="settingsSyncBtn">↻ Sync All Enabled</button>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>Enabled</th>
+                    <th>Feed Name</th>
+                    <th>Type</th>
+                    <th>Status</th>
+                    <th>Items</th>
+                    <th>Last Sync</th>
+                    <th>URL</th>
+                  </tr>
+                </thead>
+                <tbody id="feedsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Modal: Import IOCs -->
+  <div class="modal-backdrop hidden" id="importIocModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Bulk Import IOCs</h3>
+        <button class="btn-icon" data-close-modal="importIocModal">✕</button>
+      </div>
+      <form id="importIocForm" class="form-stack">
+        <label class="field">
+          <span>Source / Campaign Label</span>
+          <input type="text" id="importSource" class="input" value="Manual Import" />
+        </label>
+        <label class="field">
+          <span>Malware Family (optional)</span>
+          <input type="text" id="importMalware" class="input" placeholder="e.g. LummaStealer, CobaltStrike" />
+        </label>
+        <label class="field">
+          <span>Tags (comma-separated)</span>
+          <input type="text" id="importTags" class="input" placeholder="incident-2026, phishing, c2" />
+        </label>
+        <label class="field">
+          <span>Paste Raw Text or Indicators (auto-extracted &amp; refanged)</span>
+          <textarea id="importText" class="textarea mono" rows="7" required placeholder="Paste IPs, domains, URLs, SHA256/MD5 hashes, or an entire threat advisory..."></textarea>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="importIocModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Extract &amp; Import</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add / Edit Watchlist -->
+  <div class="modal-backdrop hidden" id="watchlistModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="wlModalTitle">Save to Watchlist / Case</h3>
+        <button class="btn-icon" data-close-modal="watchlistModal">✕</button>
+      </div>
+      <form id="watchlistForm" class="form-stack">
+        <input type="hidden" id="wlEditId" />
+        <div class="grid-2-tight">
+          <label class="field">
+            <span>Type</span>
+            <select id="wlType" class="select">
+              <option value="ioc">IOC</option>
+              <option value="cve">CVE / Vuln</option>
+              <option value="news">News / Advisory</option>
+              <option value="case">Case Note</option>
+            </select>
+          </label>
+          <label class="field">
+            <span>TLP Marking</span>
+            <select id="wlTlp" class="select">
+              <option value="TLP:CLEAR">TLP:CLEAR</option>
+              <option value="TLP:GREEN" selected>TLP:GREEN</option>
+              <option value="TLP:AMBER">TLP:AMBER</option>
+              <option value="TLP:RED">TLP:RED</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-2-tight">
+          <label class="field">
+            <span>Indicator / Reference</span>
+            <input type="text" id="wlIndicator" class="input mono" required placeholder="IP, Domain, CVE, URL..." />
+          </label>
+          <label class="field">
+            <span>Severity</span>
+            <select id="wlSeverity" class="select">
+              <option value="CRITICAL">CRITICAL</option>
+              <option value="HIGH">HIGH</option>
+              <option value="MEDIUM" selected>MEDIUM</option>
+              <option value="LOW">LOW</option>
+              <option value="INFO">INFO</option>
+            </select>
+          </label>
+        </div>
+        <label class="field">
+          <span>Title</span>
+          <input type="text" id="wlTitle" class="input" placeholder="Short summary or investigation title" />
+        </label>
+        <label class="field">
+          <span>Tags (comma-separated)</span>
+          <input type="text" id="wlTags" class="input" placeholder="ransomware, triage, c2" />
+        </label>
+        <label class="field">
+          <span>Analyst Notes</span>
+          <textarea id="wlNotes" class="textarea" rows="4" placeholder="Context, triage findings, remediation steps..."></textarea>
+        </label>
+        <div class="modal-footer">
+          <button type="button" class="btn" data-close-modal="watchlistModal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Entry</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast notifications -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <script src="/app.js"></script>
+  <script src="/modules.js"></script>
+</body>
+</html>
